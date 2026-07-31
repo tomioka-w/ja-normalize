@@ -1,0 +1,43 @@
+{
+  "name": "ja-normalize",
+  "version": "0.1.0",
+  "description": "Dependency-free Japanese text normalization for TypeScript/JavaScript (like neologdn/jaconv, for TS)",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "japanese",
+    "normalize",
+    "neologdn",
+    "jaconv",
+    "zenkaku",
+    "hankaku",
+    "nfc",
+    "nfd"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "tsup": "^8.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.0.0"
+  }
+}

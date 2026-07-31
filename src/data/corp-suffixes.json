@@ -1,0 +1,15 @@
+[
+  { "canonical": "株式会社", "variants": ["株式会社", "（株）", "(株)", "㈱"] },
+  { "canonical": "有限会社", "variants": ["有限会社", "（有）", "(有)", "㈲"] },
+  { "canonical": "合同会社", "variants": ["合同会社", "（同）", "(同)"] },
+  { "canonical": "合資会社", "variants": ["合資会社", "（資）", "(資)"] },
+  { "canonical": "合名会社", "variants": ["合名会社", "（名）", "(名)"] },
+  { "canonical": "医療法人", "variants": ["医療法人"] },
+  { "canonical": "一般社団法人", "variants": ["一般社団法人"] },
+  { "canonical": "公益社団法人", "variants": ["公益社団法人"] },
+  { "canonical": "一般財団法人", "variants": ["一般財団法人"] },
+  { "canonical": "公益財団法人", "variants": ["公益財団法人"] },
+  { "canonical": "特定非営利活動法人", "variants": ["特定非営利活動法人", "NPO法人"] },
+  { "canonical": "学校法人", "variants": ["学校法人"] },
+  { "canonical": "社会福祉法人", "variants": ["社会福祉法人"] }
+]
