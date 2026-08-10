@@ -160,6 +160,14 @@ describe('parseTranscript', () => {
     expect(injected.prompts).toHaveLength(1);
   });
 
+  it('keeps the starting directory when the shell cd\'s elsewhere', () => {
+    const moved = parseTranscript([
+      humanPrompt('本題', '2026-08-10T01:00:00.000Z'),
+      line({ type: 'assistant', timestamp: '2026-08-10T01:05:00.000Z', cwd: '/somewhere/else', message: { role: 'assistant', content: [] } }),
+    ]);
+    expect(moved.cwd).toBe('/work/demo');
+  });
+
   it('reads session metadata off the events', () => {
     expect(s.cwd).toBe('/work/demo');
     expect(s.gitBranch).toBe('main');

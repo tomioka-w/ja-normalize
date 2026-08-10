@@ -219,7 +219,9 @@ export function parseTranscript(input, meta = {}) {
     }
 
     if (ev.sessionId && !session.sessionId) session.sessionId = ev.sessionId;
-    if (ev.cwd) session.cwd = ev.cwd;
+    // The session's home is where it started. `cwd` follows the shell, so a
+    // single `cd` would otherwise move the session into another project group.
+    if (ev.cwd && !session.cwd) session.cwd = ev.cwd;
     if (ev.gitBranch) session.gitBranch = ev.gitBranch;
     if (ev.version) session.version = ev.version;
     if (ev.entrypoint) session.entrypoint = ev.entrypoint;
