@@ -10,19 +10,33 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-/** Transcript text that is machinery, not something the human typed. */
+/**
+ * Transcript text that is machinery, not something the human typed.
+ *
+ * Flags like `isMeta` would cover most of this, but a session that was resumed
+ * or synced from another machine replays its earlier events with every flag
+ * stripped — so the text itself has to be the fallback discriminator.
+ */
 const META_PREFIXES = [
   '<system-reminder>',
   '<local-command-stdout>',
   '<local-command-stderr>',
+  '<local-command-caveat>',
+  '<command-message>',
   '<user-prompt-submit-hook>',
   '<github-webhook-activity>',
   '<untrusted_external_data',
   '<post-tool-use-hook>',
   '<stop-hook>',
+  'Base directory for this skill:',
+  'This session is being continued from a previous conversation',
+  '[Image:',
   'Caveat:',
   'API Error',
 ];
+
+/** `/clear` wipes the context, so the main line restarts after it. */
+const RESET_COMMANDS = new Set(['/clear', '/compact']);
 
 const INTERRUPT_MARKERS = ['[Request interrupted', '[Request cancelled'];
 
@@ -112,14 +126,22 @@ const ADVANCE_PATTERNS = [
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'create_or_update_file']);
 
 /**
+ * How much of a prompt carries the instruction. People put the ask first and
+ * paste the material after, so matching keywords across a 10k-character pasted
+ * document classifies on its prose rather than on the request.
+ */
+const INSTRUCTION_WINDOW = 200;
+
+/**
  * Buckets a human prompt. `index === 0` is always the main line: the first
  * thing you asked for is, by definition, what the session is about.
  */
 export function classifyPrompt(text, index = 1) {
   if (index === 0) return 'main';
-  if (STEER_PATTERNS.some((re) => re.test(text))) return 'steer';
-  if (DETOUR_PATTERNS.some((re) => re.test(text))) return 'detour';
-  if (ADVANCE_PATTERNS.some((re) => re.test(text))) return 'advance';
+  const head = String(text).slice(0, INSTRUCTION_WINDOW);
+  if (STEER_PATTERNS.some((re) => re.test(head))) return 'steer';
+  if (DETOUR_PATTERNS.some((re) => re.test(head))) return 'detour';
+  if (ADVANCE_PATTERNS.some((re) => re.test(head))) return 'advance';
   return 'followup';
 }
 
@@ -170,6 +192,7 @@ export function parseTranscript(input, meta = {}) {
     firstSeen: null,
     lastSeen: null,
     prompts: [],
+    resets: 0,
     todos: [],
     todoSource: null,
     editedFiles: [],
@@ -222,6 +245,7 @@ export function parseTranscript(input, meta = {}) {
       // output — which arrives as a user turn but nobody typed it.
       if (ev.toolUseResult !== undefined || ev.sourceToolAssistantUUID) continue;
       if (ev.isMeta === true || ev.sourceToolUseID) continue;
+      if (ev.isCompactSummary === true) continue;
 
       const text = messageText(ev.message?.content);
       if (!text.trim()) continue;
@@ -231,17 +255,28 @@ export function parseTranscript(input, meta = {}) {
         continue;
       }
 
+      // `/clear` wipes the context the session was working against, so whatever
+      // came before it is no longer the main line — the next prompt starts one.
       const cmd = slashCommand(text);
-      if (!cmd && isMeta(text)) continue;
-      if (ev.origin && ev.origin.kind && ev.origin.kind !== 'human' && !cmd) continue;
+      if (cmd) {
+        if (RESET_COMMANDS.has(cmd)) {
+          session.prompts.length = 0;
+          session.resets += 1;
+          promptIndex = 0;
+        }
+        // Other slash commands (/save, /gitsync, /model) are housekeeping, not
+        // a statement of intent — they would otherwise read as the main line.
+        continue;
+      }
 
-      const body = cmd ?? text;
+      if (isMeta(text)) continue;
+      if (ev.origin && ev.origin.kind && ev.origin.kind !== 'human') continue;
+
       session.prompts.push({
         index: promptIndex,
         at: ev.timestamp ?? null,
-        text: oneLine(body, 400),
-        kind: classifyPrompt(body, promptIndex),
-        isCommand: Boolean(cmd),
+        text: oneLine(text, 400),
+        kind: classifyPrompt(text, promptIndex),
       });
       promptIndex += 1;
       continue;

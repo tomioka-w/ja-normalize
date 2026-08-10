@@ -68,6 +68,13 @@ describe('classifyPrompt', () => {
     expect(classifyPrompt('どう思う？', 1)).toBe('followup');
   });
 
+  it('classifies on the instruction, not on pasted material', () => {
+    // Real case: an "implement this" ask followed by 11k characters of syllabus
+    // whose prose contains 違う and ではなく. The ask leads, so it wins.
+    const pasted = `以下のシラバスに沿って実装してください。\n\n${'あ'.repeat(400)}簿記は違う。${'い'.repeat(400)}壊れたのではなく、書き忘れた。`;
+    expect(classifyPrompt(pasted, 1)).toBe('advance');
+  });
+
   it('prefers steer over detour when a prompt reads as both', () => {
     // "違う" (steer) wins over "修正" (detour) — a redirect, not detail work.
     expect(classifyPrompt('違う、その修正はいらない', 1)).toBe('steer');
@@ -190,16 +197,65 @@ describe('parseTranscript', () => {
     expect(withSummary.title).toBe('CSV import pipeline');
   });
 
-  it('records slash commands as prompts', () => {
+  it('drops housekeeping slash commands instead of reading them as intent', () => {
     const withCmd = parseTranscript([
       humanPrompt('本題', '2026-08-10T01:00:00.000Z'),
       line({
         type: 'user',
         timestamp: '2026-08-10T01:10:00.000Z',
-        message: { role: 'user', content: '<command-name>/code-review</command-name>' },
+        message: { role: 'user', content: '<command-message>save</command-message> <command-name>/save</command-name>' },
       }),
     ]);
-    expect(withCmd.prompts[1]).toMatchObject({ text: '/code-review', isCommand: true });
+    expect(withCmd.prompts.map((p) => p.text)).toEqual(['本題']);
+  });
+
+  it('restarts the main line after /clear', () => {
+    const cleared = parseTranscript([
+      humanPrompt('古い目的を実装して', '2026-08-10T01:00:00.000Z'),
+      humanPrompt('typoを直して', '2026-08-10T01:10:00.000Z'),
+      line({
+        type: 'user',
+        timestamp: '2026-08-10T02:00:00.000Z',
+        message: { role: 'user', content: '<command-name>/clear</command-name> <command-message>clear</command-message>' },
+      }),
+      humanPrompt('新しい目的を実装して', '2026-08-10T03:00:00.000Z'),
+      humanPrompt('lintを直して', '2026-08-10T03:30:00.000Z'),
+    ]);
+    expect(cleared.resets).toBe(1);
+    expect(cleared.prompts.map((p) => p.text)).toEqual(['新しい目的を実装して', 'lintを直して']);
+    // The post-reset prompt is the main line, so it must be re-indexed to 0.
+    expect(deriveFocus(cleared).goal).toBe('新しい目的を実装して');
+    expect(deriveFocus(cleared).subTasks.map((p) => p.text)).toEqual(['lintを直して']);
+  });
+
+  it('drops replayed machinery that carries no flags at all', () => {
+    // A resumed or synced session replays earlier events with isMeta/origin
+    // stripped, so only the text distinguishes them.
+    const synced = parseTranscript([
+      humanPrompt('本題をやって', '2026-08-10T01:00:00.000Z'),
+      line({
+        type: 'user',
+        timestamp: '2026-08-10T01:05:00.000Z',
+        message: { role: 'user', content: 'Base directory for this skill: /skills/dataviz\n\n# Data Visualization' },
+      }),
+      line({
+        type: 'user',
+        timestamp: '2026-08-10T01:06:00.000Z',
+        message: { role: 'user', content: '[Image: original 1000x2131, displayed at 939x2000.]' },
+      }),
+      line({
+        type: 'user',
+        timestamp: '2026-08-10T01:07:00.000Z',
+        message: { role: 'user', content: 'This session is being continued from a previous conversation that ran out of context.' },
+      }),
+      line({
+        type: 'user',
+        timestamp: '2026-08-10T01:08:00.000Z',
+        isCompactSummary: true,
+        message: { role: 'user', content: 'Analysis: the user asked for a parser and I built one.' },
+      }),
+    ]);
+    expect(synced.prompts.map((p) => p.text)).toEqual(['本題をやって']);
   });
 });
 
