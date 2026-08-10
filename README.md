@@ -191,6 +191,11 @@ npm run typecheck
 npm run build    # tsup (ESM + CJS + .d.ts)
 ```
 
+`tools/` には公開物に含まれない開発用ツールが入っています。
+
+- [`tools/session-dashboard`](tools/session-dashboard) — 並行する Claude Code セッションの
+  「本筋」とサブタスクを一覧化するダッシュボード (`npm run dashboard`)
+
 ### License
 
 MIT

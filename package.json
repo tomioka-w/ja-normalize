@@ -22,7 +22,8 @@
     "dev": "tsup --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dashboard": "node tools/session-dashboard/index.mjs"
   },
   "keywords": [
     "japanese",
